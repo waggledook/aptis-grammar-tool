@@ -244,6 +244,7 @@ function shouldKeepContinuousAccess({
 }) {
   if (!existingAccess || typeof existingAccess !== "object") return false;
   if (!existingAccess.active || !existingAccess.startDate) return false;
+  if (existingAccess.startDate > todayIsoDate) return false;
   if (existingAccess.endDate && todayIsoDate > existingAccess.endDate) return false;
   if (!previousCourseEndDate || !nextCourseStartDate) return false;
 
@@ -297,7 +298,8 @@ function resolveSeifAdminSiteAccess({
       if (!resolvedAccess.active) return [accessKey, resolvedAccess];
 
       const shouldPreserveExistingStart =
-        (!courseStartDate && existingAccess?.active && existingAccess.startDate) ||
+        (!courseStartDate && existingAccess?.active && existingAccess.startDate &&
+          existingAccess.startDate <= todayIsoDate) ||
         shouldKeepContinuousAccess({
           existingAccess,
           previousCourseEndDate,

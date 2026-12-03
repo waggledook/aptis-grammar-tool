@@ -9,6 +9,10 @@ import Seo from "../common/Seo.jsx";
 import "./TeacherTranscription.css";
 
 const MAX_AUDIO_BYTES = 6 * 1024 * 1024;
+const RESOURCE_BANKS = [
+  { id: "practice", label: "Practice tasks" },
+  { id: "classroom", label: "Classroom resources" },
+];
 const AUDIO_EXTENSIONS = /\.(mp3|mp4|mpeg|mpga|m4a|wav|webm)$/i;
 const AUDIO_MIME_BY_EXTENSION = {
   mp3: "audio/mpeg",
@@ -289,7 +293,12 @@ export default function TeacherTranscription() {
               clearFeedback();
             }}>
               <option value="">Choose a task</option>
-              {selectedGroup.tasks.map((task) => <option key={task.id} value={task.id}>{task.title}</option>)}
+              {RESOURCE_BANKS.map((bank) => {
+                const tasks = selectedGroup.tasks.filter((task) => (task.resourceBank || "practice") === bank.id);
+                return tasks.length > 0 && <optgroup key={bank.id} label={bank.label}>
+                  {tasks.map((task) => <option key={task.id} value={task.id}>{task.title}</option>)}
+                </optgroup>;
+              })}
             </select>
           </>}
           {selectedTask && <div className="teacher-transcription-task-preview">

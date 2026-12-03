@@ -77,8 +77,10 @@ No se envía un campo para SeifHub: todo alumno con `status: "active"` o
 - Repetir exactamente la misma petición es seguro: actualiza la misma cuenta y no
   crea duplicados.
 - Si el nuevo contrato comienza como máximo un mes natural después de la fecha final
-  del contrato anterior, se conserva la fecha de inicio de un acceso automático aún
-  vigente. Así una renovación futura no interrumpe el acceso actual.
+  del contrato anterior, se conserva la fecha de inicio de un acceso automático que ya
+  haya comenzado y aún no haya caducado. Así una renovación futura no interrumpe el acceso
+  actual. Si el acceso todavía no ha comenzado, su inicio se recalcula a partir de la
+  fecha de inicio del curso recibida, o de la fecha actual si se omite.
 - Los accesos marcados como modificación manual en el panel de las plataformas no se
   eliminan ni acortan con sincronizaciones `active` o `completed`. El sistema escolar
   puede ampliar la fecha final de un acceso manual con duración, pero no puede

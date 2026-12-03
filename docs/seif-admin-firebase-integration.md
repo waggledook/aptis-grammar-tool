@@ -62,9 +62,12 @@ the calculated expiry date for `completed` students.
 - `cancelled` ends school-managed access 14 days after the first cancellation date.
 - Repeating a request updates the same account and does not create duplicates.
 - A changed `courseEndDate` handles a renewal and recalculates the expiry date.
-- An existing, unexpired automatic access start is preserved when the next contract
-  starts no more than one calendar month after the previous contract ends. This avoids
-  interrupting current students whose renewal has a future start date.
+- Existing automatic access that has already begun and has not expired keeps its
+  start date when the next contract starts no more than one calendar month after the
+  previous contract ends. This avoids interrupting current students whose renewal
+  has a future start date.
+  Scheduled access that has not begun is recalculated from the incoming course start,
+  or from today when the course start is omitted.
 - App access marked as a manual override in the platform admin is preserved by
   `active` and `completed` syncs. The school may extend a manual timed expiry, but
   cannot shorten it, remove its active state, or re-enable a manually revoked app.

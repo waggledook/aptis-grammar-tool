@@ -91,6 +91,33 @@ test("every mini grammar question converts to a playable live round with correct
   assert.equal(JSON.stringify(questions), before);
 });
 
+test("6A question 11 accepts equivalent modal meanings in mini tests and live reviews", () => {
+  const source = questions.find((item) => item.question.id === "b1-b2-6a-cg-1");
+  const [live] = buildHubGrammarReviewLiveItems([source], () => 0);
+  const acceptedInMiniTest = (answers) => source.question.gaps.every((gap, index) =>
+    gap.acceptedAnswers.includes(answers[index]));
+
+  for (const obligation of ["have to", "must"]) {
+    for (const optional of ["don't have to", "needn't"]) {
+      for (const advice of ["should", "ought to"]) {
+        const answers = [obligation, "mustn't", optional, advice];
+        assert.ok(acceptedInMiniTest(answers), answers.join(" / "));
+        assert.ok(isHubGrammarLiveAnswerCorrect(answers.join(" / "), live), answers.join(" / "));
+      }
+    }
+  }
+
+  for (const answers of [
+    ["should", "mustn't", "needn't", "ought to"],
+    ["must", "have to", "needn't", "should"],
+    ["must", "mustn't", "mustn't", "should"],
+    ["must", "mustn't", "needn't", "have to"],
+  ]) {
+    assert.equal(acceptedInMiniTest(answers), false, answers.join(" / "));
+    assert.equal(isHubGrammarLiveAnswerCorrect(answers.join(" / "), live), false, answers.join(" / "));
+  }
+});
+
 test("live gap fills accept every combination, including alternatives beyond a flat twelve-answer limit", () => {
   const source = questions.find((item) => item.question.id === "a2-1a-profile-1");
   const [item] = buildHubGrammarReviewLiveItems([source]);

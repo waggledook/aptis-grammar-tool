@@ -13138,10 +13138,10 @@ const HUB_GRAMMAR_ACTIVITY_DEFINITIONS = [
       ),
       placeholderChoiceGapItem(
         "b1-b2-6a-cg-1",
-        "Choose the best form for each gap.",
-        "Employees ____ display their ID badges. Visitors ____ enter the server room. You ____ book a desk on Fridays because plenty are free. If your back hurts, you ____ take regular breaks.",
-        ["have to", "mustn't", "don't have to", ["should", "ought to"]],
-        "Use have to for obligation, mustn't for prohibition, don't have to for lack of obligation, and should or ought to for advice.",
+        "Choose forms expressing obligation, prohibition, no obligation, and advice, in that order. Some gaps have more than one correct answer.",
+        "Company rules say employees ____ display their ID badges. Entry to the server room is forbidden to visitors, so they ____ enter it. Booking a desk on Fridays is optional because plenty are free, so you ____ book one. To give advice rather than state a rule, say: ‘You ____ take regular breaks if your back hurts.’",
+        [["have to", "must"], "mustn't", ["don't have to", "needn't"], ["should", "ought to"]],
+        "Have to and must both express the company rule. Mustn't expresses the stated prohibition. Don't have to and needn't both mean booking is unnecessary. Should and ought to both give advice.",
         ["have to", "must", "mustn't", "don't have to", "needn't", "should", "shouldn't", "ought to"]
       ),
       errorCorrectionItem(
