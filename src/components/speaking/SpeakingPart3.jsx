@@ -280,7 +280,7 @@ async function ensureAudioContext() {
     setLeft(SPEAK_SECONDS);
   }
 
-  async function requestPart3Feedback() {
+  async function requestPart3Feedback(editedTranscripts = null) {
     if (!user) {
       setFeedbackError("Sign in to get AI feedback.");
       return;
@@ -300,6 +300,7 @@ async function ensureAudioContext() {
         base64: await blobToBase64(item.blob),
       })));
       const result = await fb.requestAptisSpeakingPart3Feedback({
+        editedTranscripts: Array.isArray(editedTranscripts) ? editedTranscripts : null,
         task: {
           id: task?.id || "",
           title: task?.title || "",
@@ -592,6 +593,7 @@ async function ensureAudioContext() {
             recordings={recordings}
             taskId={task?.id || "task"}
             user={user}
+            feedbackAvailable={Boolean(feedbackResult?.feedback)}
             feedbackLoading={feedbackLoading}
             feedbackError={feedbackError}
             onRequestFeedback={requestPart3Feedback}
@@ -648,7 +650,7 @@ async function ensureAudioContext() {
       </section>
     </div>
     {overall === "summary" && feedbackResult?.feedback && (
-      <SpeakingFeedbackPanel feedbackResult={feedbackResult} questions={questions} />
+      <SpeakingFeedbackPanel feedbackResult={feedbackResult} questions={questions} recordings={recordings} onRegenerate={requestPart3Feedback} busy={feedbackLoading} />
     )}
     </>
   );  
@@ -661,6 +663,7 @@ function Summary({
   recordings,
   taskId,
   user,
+  feedbackAvailable,
   feedbackLoading,
   feedbackError,
   onRequestFeedback,
@@ -686,7 +689,7 @@ function Summary({
         <button
           className="btn primary"
           onClick={onRequestFeedback}
-          disabled={!user || feedbackLoading || recordings.filter((item) => item?.blob).length !== 3}
+          disabled={!user || feedbackLoading || feedbackAvailable || recordings.filter((item) => item?.blob).length !== 3}
           title={!user ? "Sign in to get AI feedback" : "Generate transcript-based written feedback"}
         >
           {feedbackLoading ? "Getting feedback..." : "Get AI feedback"}

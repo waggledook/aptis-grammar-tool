@@ -534,7 +534,7 @@ function AptisSpeakingMockRunner({ mock, user, onRequireSignIn }) {
     await startCapture(meta);
   }
 
-  async function generateFeedback(part) {
+  async function generateFeedback(part, editedTranscripts = null) {
     if (!user) {
       setFeedbackErrors((current) => ({ ...current, [part]: "Sign in to generate and save AI feedback." }));
       onRequireSignIn?.();
@@ -556,12 +556,13 @@ function AptisSpeakingMockRunner({ mock, user, onRequireSignIn }) {
       }));
       let result;
       if (part === 1) {
-        result = await requestAptisSpeakingPart1Feedback({ questions, recordings: feedbackAudio });
+        result = await requestAptisSpeakingPart1Feedback({ questions, recordings: feedbackAudio, editedTranscripts });
       } else if (part === 2) {
         result = await requestAptisSpeakingPart2Feedback({
           task: { id: mock.id, title: definition.title, alt: definition.imageAlt },
           questions,
           recordings: feedbackAudio,
+          editedTranscripts,
         });
       } else if (part === 3) {
         result = await requestAptisSpeakingPart3Feedback({
@@ -573,12 +574,14 @@ function AptisSpeakingMockRunner({ mock, user, onRequireSignIn }) {
           },
           questions,
           recordings: feedbackAudio,
+          editedTranscripts,
         });
       } else {
         result = await requestAptisSpeakingPart4Feedback({
           task: { id: mock.id, title: definition.title, alt: definition.imageAlt },
           questions,
           recordings: feedbackAudio,
+          editedTranscripts,
         });
       }
 
@@ -988,6 +991,9 @@ function CompleteScreen({
                   {feedbackErrors[partNumber] ? <p className="asm-error" role="alert">{feedbackErrors[partNumber]}</p> : null}
                   <SpeakingFeedbackPanel
                     feedbackResult={feedbackResults[partNumber]}
+                    recordings={partRecordings}
+                    onRegenerate={(edits) => onGenerateFeedback(partNumber, edits)}
+                    busy={Boolean(feedbackLoading[partNumber])}
                     questions={definition.questions.map((question) => question.text)}
                     title={`Part ${partNumber} feedback`}
                     appearance="light"

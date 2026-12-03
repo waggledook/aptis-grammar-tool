@@ -49,7 +49,7 @@ export default function TeacherTranscription() {
   const selectedGroup = groups.find((group) => group.id === taskType);
   const selectedTask = selectedGroup?.tasks.find((task) => task.id === taskId);
   const taskQuestions = selectedTask?.questions || (selectedTask ? [selectedTask.prompt] : []);
-  const allTranscribed = recordings.length > 0 && recordings.every((recording) => recording.transcript);
+  const allTranscribed = recordings.length > 0 && recordings.every((recording) => recording.transcribed);
   const questionIndexes = recordings.map((recording) => recording.questionIndex);
   const mappingValid = taskType === "general" || (Boolean(selectedTask) &&
     recordings.length <= taskQuestions.length &&
@@ -57,7 +57,7 @@ export default function TeacherTranscription() {
     new Set(questionIndexes).size === questionIndexes.length &&
     (!taskType.endsWith("_interview") || questionIndexes.some((index) => index >= 2)));
   const totalTranscriptLength = recordings.reduce((total, recording) => total + recording.transcript.length, 0);
-  const feedbackReady = allTranscribed && mappingValid && totalTranscriptLength <= 24000 &&
+  const feedbackReady = allTranscribed && recordings.every((recording) => recording.transcript.trim()) && mappingValid && totalTranscriptLength <= 24000 &&
     recordings.every((recording) => recording.transcript.length <= 12000);
 
   useEffect(() => {
@@ -105,6 +105,7 @@ export default function TeacherTranscription() {
         url,
         questionIndex: taskQuestions.length ? getQuestionIndex(file.name, recordings.length + index, taskQuestions.length) : recordings.length + index,
         transcript: "",
+        transcribed: false,
         error: "",
       };
     });
@@ -130,7 +131,7 @@ export default function TeacherTranscription() {
     setError("");
     clearFeedback();
     try {
-      const pending = recordings.filter((recording) => !recording.transcript);
+      const pending = recordings.filter((recording) => !recording.transcribed);
       for (const [index, recording] of pending.entries()) {
         setTranscribeProgress(`Transcribing ${index + 1} of ${pending.length}…`);
         try {
@@ -140,7 +141,7 @@ export default function TeacherTranscription() {
             base64: await blobToBase64(recording.file),
           });
           setRecordings((current) => current.map((row) => row.id === recording.id
-            ? { ...row, transcript: result.transcript || "", error: "" } : row));
+            ? { ...row, transcript: result.transcript || "", transcribed: true, error: "" } : row));
         } catch (caught) {
           setRecordings((current) => current.map((row) => row.id === recording.id
             ? { ...row, error: readableError(caught) } : row));
@@ -252,7 +253,15 @@ export default function TeacherTranscription() {
                   </option>)}
                 </select>
               </>}
-              {recording.transcript && <p className="teacher-transcription-row-transcript">{recording.transcript}</p>}
+              {recording.transcribed && <>
+                <label htmlFor={`recording-transcript-${recording.id}`}>Transcript · review and edit</label>
+                <textarea id={`recording-transcript-${recording.id}`} rows={6} maxLength={12000} value={recording.transcript} disabled={Boolean(busy)} onChange={(event) => {
+                  setRecordings((current) => current.map((row) => row.id === recording.id ? { ...row, transcript: event.target.value, edited: true } : row));
+                  clearFeedback();
+                  setCopied(false);
+                }} />
+                <p className="teacher-transcription-note">Listen above and correct transcription mistakes. Keep the speaker’s grammar mistakes and repetitions.</p>
+              </>}
               {recording.error && <p className="teacher-transcription-row-error" role="alert">{recording.error}</p>}
             </li>)}
           </ol>}
@@ -333,9 +342,10 @@ export default function TeacherTranscription() {
           </button>
         </div>
         <p className="teacher-transcription-note">Each transcript appears beside its recording above. Check the question assignments before requesting one report for the set.</p>
+        {recordings.some((recording) => recording.edited) && !feedback && !feedbackResult && <p className="teacher-transcription-note" role="status">Generate a new report to use your edited transcripts. The usual AI feedback credits apply.</p>}
         {selectedGroup && !mappingValid && <p className="teacher-transcription-row-error">Match every recording to a different question in the selected task. Interview feedback needs at least one assessed answer.</p>}
         {selectedGroup && <button className="teacher-transcription-primary" type="button" disabled={Boolean(busy) || !feedbackReady} onClick={generateFeedback}>
-          <Sparkles size={18} /> {busy === "feedback" ? "Generating feedback…" : feedback || feedbackResult ? "Generate feedback again" : "Get AI feedback"}
+          <Sparkles size={18} /> {busy === "feedback" ? "Generating feedback…" : recordings.some((recording) => recording.edited) ? "Regenerate feedback from edited transcripts" : feedback || feedbackResult ? "Generate feedback again" : "Get AI feedback"}
         </button>}
         {selectedGroup && !feedbackReady && totalTranscriptLength > 24000 && <p className="teacher-transcription-note">These transcripts are too long for one feedback request. You can still copy them.</p>}
       </section>}

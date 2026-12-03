@@ -427,7 +427,7 @@ export default function OteSpeakingPart34FollowUpGuidedTask({ nativeRoutes = fal
     window.setTimeout(() => startQuestion(0), 0);
   }
 
-  async function handleGenerateFeedback() {
+  async function handleGenerateFeedback(editedTranscripts = null) {
     if (!user) {
       onRequireSignIn?.();
       setFeedbackError("Sign in to generate OTE speaking feedback.");
@@ -455,6 +455,7 @@ export default function OteSpeakingPart34FollowUpGuidedTask({ nativeRoutes = fal
         topic: "Different environments where people can study.",
       };
       const result = await requestOteSpeakingFeedback({
+        editedTranscripts: Array.isArray(editedTranscripts) ? editedTranscripts : null,
         partId: "part-4",
         task,
         recordings: feedbackAudio,
@@ -741,7 +742,7 @@ export default function OteSpeakingPart34FollowUpGuidedTask({ nativeRoutes = fal
                     className="ote-complete-primary-action"
                     type="button"
                     onClick={handleGenerateFeedback}
-                    disabled={feedbackLoading || recordings.length < followUpQuestions.length}
+                    disabled={feedbackLoading || Boolean(feedbackResult?.feedback) || recordings.length < followUpQuestions.length}
                   >
                     <Sparkles size={18} aria-hidden="true" />
                     {feedbackLoading ? "Generating feedback..." : "Get AI feedback"}
@@ -750,6 +751,9 @@ export default function OteSpeakingPart34FollowUpGuidedTask({ nativeRoutes = fal
                 {feedbackError ? <p className="ote-mic-error">{feedbackError}</p> : null}
                 <SpeakingFeedbackPanel
                   feedbackResult={feedbackResult}
+                  recordings={recordings}
+                  onRegenerate={handleGenerateFeedback}
+                  busy={Boolean(feedbackLoading)}
                   questions={followUpQuestions.map((question) => question.prompt)}
                   title="OTE Part 4 guided follow-up feedback"
                 />

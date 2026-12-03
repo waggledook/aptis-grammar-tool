@@ -1253,7 +1253,7 @@ function CompleteScreen({ user, mock, recordings, elapsedSeconds = 0, onDashboar
   const [feedbackError, setFeedbackError] = useState("");
   const [savedAttemptId, setSavedAttemptId] = useState("");
 
-  async function handleGenerateFeedback() {
+  async function handleGenerateFeedback(editedTranscripts = null) {
     if (!user) {
       onRequireSignIn?.();
       setFeedbackError("Sign in to generate and save mock feedback.");
@@ -1264,6 +1264,8 @@ function CompleteScreen({ user, mock, recordings, elapsedSeconds = 0, onDashboar
     try {
       const feedbackAudio = await recordingsToFeedbackAudio(downloadableRecordings, `ote-${mock.id}`);
       const result = await requestOteSpeakingFeedback({
+        editedTranscripts: Array.isArray(editedTranscripts) ? editedTranscripts : null,
+        attemptId: savedAttemptId || null,
         partId: "mock",
         mockId: mock.id,
         mockTitle: mock.title,
@@ -1276,17 +1278,20 @@ function CompleteScreen({ user, mock, recordings, elapsedSeconds = 0, onDashboar
         recordings: feedbackAudio,
       });
       setFeedbackResult(result);
-      const attemptId = await saveOteMockAttempt({
-        mockId: mock.id,
-        mockTitle: mock.title,
-        module: "speaking",
-        elapsedSeconds,
-        recordings: downloadableRecordings.map(stripRecordingForStorage).filter(Boolean),
-        aiFeedback: result?.feedback || null,
-        aiFeedbackMeta: result?.meta || null,
-        aiFeedbackTranscripts: result?.transcripts || [],
-      });
-      setSavedAttemptId(attemptId);
+      if (result.meta?.saveError) setFeedbackError(result.meta.saveError);
+      if (!savedAttemptId) {
+        const attemptId = await saveOteMockAttempt({
+          mockId: mock.id,
+          mockTitle: mock.title,
+          module: "speaking",
+          elapsedSeconds,
+          recordings: downloadableRecordings.map(stripRecordingForStorage).filter(Boolean),
+          aiFeedback: result?.feedback || null,
+          aiFeedbackMeta: result?.meta || null,
+          aiFeedbackTranscripts: result?.transcripts || [],
+        });
+        setSavedAttemptId(attemptId);
+      }
     } catch (error) {
       console.error("[OTE speaking mock feedback] failed", error);
       setFeedbackError(error?.message || "Could not generate mock feedback right now.");
@@ -1317,7 +1322,7 @@ function CompleteScreen({ user, mock, recordings, elapsedSeconds = 0, onDashboar
           className="ote-download-zip-btn"
           type="button"
           onClick={handleGenerateFeedback}
-          disabled={!downloadableRecordings.length || feedbackLoading}
+          disabled={!downloadableRecordings.length || feedbackLoading || Boolean(feedbackResult?.feedback)}
         >
           {feedbackLoading ? "Generating feedback..." : "Get speaking feedback"}
         </button>
@@ -1329,6 +1334,9 @@ function CompleteScreen({ user, mock, recordings, elapsedSeconds = 0, onDashboar
         {feedbackError ? <p className="ote-warning">{feedbackError}</p> : null}
         <SpeakingFeedbackPanel
           feedbackResult={feedbackResult}
+          recordings={downloadableRecordings}
+          onRegenerate={handleGenerateFeedback}
+          busy={Boolean(feedbackLoading)}
           questions={downloadableRecordings.map((recording) => recording.prompt || recording.label)}
           title="OTE speaking mock feedback"
           appearance="light"

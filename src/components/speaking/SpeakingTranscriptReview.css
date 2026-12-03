@@ -1,0 +1,15 @@
+.speaking-transcript-review { margin-top: 1rem; padding: 1rem; border: 1px solid #365883; border-radius: 12px; background: #14243e; color: #edf5ff; }
+.speaking-transcript-review p { margin: 0 0 .75rem; line-height: 1.5; }
+.speaking-transcript-review h4 { margin: 0 0 .6rem; }
+.speaking-review-recording { display: grid; gap: .6rem; margin-bottom: 1rem; }
+.speaking-review-recording label { font-weight: 700; }
+.speaking-review-recording audio { width: 100%; }
+.speaking-review-recording textarea { box-sizing: border-box; width: 100%; padding: .8rem; border: 1px solid #6c8aae; border-radius: 8px; background: #0d1b31; color: #f0f6ff; font: inherit; line-height: 1.5; resize: vertical; }
+.speaking-transcript-review .speaking-review-note { margin-top: .75rem; font-size: .9rem; color: #b6c8df; }
+.speaking-review-actions { display: flex; flex-wrap: wrap; gap: .6rem; }
+.speaking-transcript-review button { padding: .65rem .85rem; border: 1px solid #81b7f9; border-radius: 8px; background: #80b9ff; color: #10213a; font: inherit; font-weight: 700; cursor: pointer; }
+.speaking-transcript-review button:disabled { opacity: .6; cursor: not-allowed; }
+.speaking-transcript-review :is(button, textarea):focus-visible { outline: 3px solid #93c5fd; outline-offset: 3px; }
+:is(.speaking-transcript-review.is-light, :root[data-theme="light"] .speaking-transcript-review) { background: #f4f8ff; border-color: #b9cee8; color: #172033; }
+:is(.speaking-transcript-review.is-light, :root[data-theme="light"] .speaking-transcript-review) textarea { background: #fff; color: #172033; border-color: #94a9c5; }
+:is(.speaking-transcript-review.is-light, :root[data-theme="light"] .speaking-transcript-review) .speaking-review-note { color: #475569; }

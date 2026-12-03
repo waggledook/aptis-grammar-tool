@@ -1,6 +1,12 @@
 import React from "react";
+import SpeakingTranscriptReview from "./SpeakingTranscriptReview.jsx";
 
-export default function SpeakingFeedbackPanel({ feedbackResult, questions = [], title = "AI feedback", appearance = "auto" }) {
+export default function SpeakingFeedbackPanel(props) {
+  if (!props.feedbackResult?.feedback) return null;
+  return <SpeakingTranscriptReview {...props}><SpeakingFeedbackContent {...props} /></SpeakingTranscriptReview>;
+}
+
+function SpeakingFeedbackContent({ feedbackResult, questions = [], title = "AI feedback", appearance = "auto" }) {
   const feedback = feedbackResult?.feedback;
   const transcripts = feedbackResult?.transcripts || [];
   if (!feedback) return null;

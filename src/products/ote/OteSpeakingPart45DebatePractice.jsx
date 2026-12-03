@@ -709,7 +709,7 @@ export default function OteSpeakingPart45DebatePractice({ nativeRoutes = false, 
     stop();
   }
 
-  async function handleGenerateFeedback(partId) {
+  async function handleGenerateFeedback(partId, editedTranscripts = null) {
     if (!user) {
       onRequireSignIn?.();
       setFeedbackError("Sign in to generate OTE speaking feedback.");
@@ -741,6 +741,7 @@ export default function OteSpeakingPart45DebatePractice({ nativeRoutes = false, 
             topic: selectedSet.topic,
           };
       const result = await requestOteSpeakingFeedback({
+        editedTranscripts: Array.isArray(editedTranscripts) ? editedTranscripts : null,
         partId,
         task,
         recordings: feedbackAudio,
@@ -976,7 +977,7 @@ export default function OteSpeakingPart45DebatePractice({ nativeRoutes = false, 
                   className="ote-training-primary-link"
                   type="button"
                   onClick={() => handleGenerateFeedback("part-4")}
-                  disabled={!recordings.some((recording) => recording.partId === "part-4") || feedbackLoading === "part-4"}
+                  disabled={!recordings.some((recording) => recording.partId === "part-4") || Boolean(feedbackLoading) || Boolean(part4FeedbackResult?.feedback)}
                 >
                   {feedbackLoading === "part-4" ? "Generating debate feedback..." : "Get Part 4 feedback"}
                 </button>
@@ -985,7 +986,7 @@ export default function OteSpeakingPart45DebatePractice({ nativeRoutes = false, 
                 className="ote-training-primary-link"
                 type="button"
                 onClick={() => handleGenerateFeedback("part-5")}
-                disabled={!recordings.some((recording) => recording.partId === "part-5") || feedbackLoading === "part-5"}
+                disabled={!recordings.some((recording) => recording.partId === "part-5") || Boolean(feedbackLoading) || Boolean(part5FeedbackResult?.feedback)}
               >
                 {feedbackLoading === "part-5" ? "Generating follow-up feedback..." : "Get Part 5 feedback"}
               </button>
@@ -993,11 +994,17 @@ export default function OteSpeakingPart45DebatePractice({ nativeRoutes = false, 
             {feedbackError ? <p className="ote-mic-error">{feedbackError}</p> : null}
             <SpeakingFeedbackPanel
               feedbackResult={part4FeedbackResult}
+              recordings={recordings}
+              onRegenerate={(edits) => handleGenerateFeedback("part-4", edits)}
+              busy={Boolean(feedbackLoading)}
               questions={steps.filter((step) => step.partId === "part-4").map((step) => step.prompt)}
               title="OTE Part 4 debate feedback"
             />
             <SpeakingFeedbackPanel
               feedbackResult={part5FeedbackResult}
+              recordings={recordings}
+              onRegenerate={(edits) => handleGenerateFeedback("part-5", edits)}
+              busy={Boolean(feedbackLoading)}
               questions={steps.filter((step) => step.partId === "part-5").map((step) => step.prompt)}
               title="OTE Part 5 follow-up feedback"
             />

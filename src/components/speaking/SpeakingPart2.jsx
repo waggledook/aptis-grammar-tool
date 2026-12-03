@@ -1,3 +1,4 @@
+import SpeakingTranscriptReview from "./SpeakingTranscriptReview.jsx";
 // src/components/speaking/SpeakingPart2.jsx
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -319,7 +320,7 @@ function SpeakingAutoFlow({ task, user, onFinished }) {
     setLeft(SPEAK_SECONDS);
   }
 
-  async function requestPart2Feedback() {
+  async function requestPart2Feedback(editedTranscripts = null) {
     if (!user) {
       setFeedbackError("Sign in to get AI feedback.");
       return;
@@ -339,6 +340,7 @@ function SpeakingAutoFlow({ task, user, onFinished }) {
         base64: await blobToBase64(item.blob),
       })));
       const result = await fb.requestAptisSpeakingPart2Feedback({
+        editedTranscripts: Array.isArray(editedTranscripts) ? editedTranscripts : null,
         task: {
           id: task?.id || "",
           title: task?.title || "",
@@ -669,6 +671,7 @@ function SpeakingAutoFlow({ task, user, onFinished }) {
             recordings={recordings}
             taskId={task?.id || "task"}
             user={user}
+            feedbackAvailable={Boolean(feedbackResult?.feedback)}
             feedbackLoading={feedbackLoading}
             feedbackError={feedbackError}
             onRequestFeedback={requestPart2Feedback}
@@ -681,7 +684,9 @@ function SpeakingAutoFlow({ task, user, onFinished }) {
       </section>
     </div>
     {overall === "summary" && feedbackResult?.feedback && (
-      <FeedbackPanel feedbackResult={feedbackResult} questions={questions} />
+      <SpeakingTranscriptReview feedbackResult={feedbackResult} recordings={recordings} onRegenerate={requestPart2Feedback} busy={feedbackLoading}>
+        <FeedbackPanel feedbackResult={feedbackResult} questions={questions} />
+      </SpeakingTranscriptReview>
     )}
     </>
   );
@@ -700,6 +705,7 @@ function Summary({
   recordings,
   taskId,
   user,
+  feedbackAvailable,
   feedbackLoading,
   feedbackError,
   onRequestFeedback,
@@ -730,7 +736,7 @@ function Summary({
         <button
           className="btn primary"
           onClick={onRequestFeedback}
-          disabled={!user || feedbackLoading || recordings.filter((item) => item?.blob).length !== 3}
+          disabled={!user || feedbackLoading || feedbackAvailable || recordings.filter((item) => item?.blob).length !== 3}
           title={!user ? "Sign in to get AI feedback" : "Generate transcript-based written feedback"}
         >
           {feedbackLoading ? "Getting feedback..." : "Get AI feedback"}

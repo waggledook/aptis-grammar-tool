@@ -1,3 +1,4 @@
+import SpeakingTranscriptReview from "./SpeakingTranscriptReview.jsx";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "../../utils/toast";
 import * as fb from "../../firebase"; // namespace import (works even if functions aren't exported by name)
@@ -363,7 +364,7 @@ export default function SpeakingPart1({
     // If you prefer to immediately launch the next run:
   }
 
-  async function requestPart1Feedback() {
+  async function requestPart1Feedback(editedTranscripts = null) {
     if (!user) {
       setFeedbackError("Sign in to get AI feedback.");
       return;
@@ -381,7 +382,7 @@ export default function SpeakingPart1({
 
     setFeedbackLoading(true);
     setFeedbackError("");
-    setSpeakingFeedback(null);
+    if (!Array.isArray(editedTranscripts)) setSpeakingFeedback(null);
     try {
       const payloadRecordings = await Promise.all(
         completeRecordings.map(async (item) => ({
@@ -391,6 +392,7 @@ export default function SpeakingPart1({
         }))
       );
       const result = await fb.requestAptisSpeakingPart1Feedback({
+        editedTranscripts: Array.isArray(editedTranscripts) ? editedTranscripts : null,
         questions: chosen.map((item) => ({ id: item.id, question: item.text })),
         recordings: payloadRecordings,
       });
@@ -710,7 +712,7 @@ function Summary({
           <button
             className="btn primary"
             onClick={onRequestFeedback}
-            disabled={!user || feedbackLoading || recordings.filter((item) => item?.blob).length !== 3}
+            disabled={!user || feedbackLoading || Boolean(feedback) || recordings.filter((item) => item?.blob).length !== 3}
             title={!user ? "Sign in to get AI feedback" : "Generate transcript-based written feedback"}
           >
             {feedbackLoading ? "Getting feedback..." : "Get AI feedback"}
@@ -728,6 +730,7 @@ function Summary({
           </p>
         )}
         {feedback && (
+          <SpeakingTranscriptReview feedbackResult={feedbackResult} recordings={recordings} onRegenerate={onRequestFeedback} busy={feedbackLoading}>
           <div className="feedback-panel">
             <h4>AI feedback</h4>
             {feedback.estimatedLevel && (
@@ -774,6 +777,7 @@ function Summary({
               );
             })}
           </div>
+          </SpeakingTranscriptReview>
         )}
       </div>
     );

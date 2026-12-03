@@ -585,7 +585,7 @@ export default function OteSpeakingPart34Practice({ nativeRoutes = false, user =
     }
   }
 
-  async function handleGenerateFeedback(partId) {
+  async function handleGenerateFeedback(partId, editedTranscripts = null) {
     if (!user) {
       onRequireSignIn?.();
       setFeedbackError("Sign in to generate OTE speaking feedback.");
@@ -617,6 +617,7 @@ export default function OteSpeakingPart34Practice({ nativeRoutes = false, user =
             instructions: PART4_INSTRUCTIONS,
           };
       const result = await requestOteSpeakingFeedback({
+        editedTranscripts: Array.isArray(editedTranscripts) ? editedTranscripts : null,
         partId,
         task,
         recordings: feedbackAudio,
@@ -814,7 +815,7 @@ export default function OteSpeakingPart34Practice({ nativeRoutes = false, user =
                         className="ote-review-utility-action"
                         type="button"
                         onClick={() => handleGenerateFeedback("part-3")}
-                        disabled={feedbackLoading === "part-3"}
+                        disabled={Boolean(feedbackLoading) || Boolean(part3FeedbackResult?.feedback)}
                       >
                         {feedbackLoading === "part-3" ? "Generating feedback..." : "Get Part 3 feedback"}
                       </button>
@@ -828,6 +829,9 @@ export default function OteSpeakingPart34Practice({ nativeRoutes = false, user =
                 {feedbackError ? <p className="ote-mic-error">{feedbackError}</p> : null}
                 <SpeakingFeedbackPanel
                   feedbackResult={part3FeedbackResult}
+                  recordings={recordings}
+                  onRegenerate={(edits) => handleGenerateFeedback("part-3", edits)}
+                  busy={Boolean(feedbackLoading)}
                   questions={[selectedSet.talkPrompt]}
                   title="OTE Part 3 talk feedback"
                 />
@@ -862,7 +866,7 @@ export default function OteSpeakingPart34Practice({ nativeRoutes = false, user =
                 className="ote-training-primary-link"
                 type="button"
                 onClick={() => handleGenerateFeedback("part-3")}
-                disabled={!hasPart3Recording || Boolean(feedbackLoading)}
+                disabled={!hasPart3Recording || Boolean(feedbackLoading) || Boolean(part3FeedbackResult?.feedback)}
               >
                 {feedbackLoading === "part-3" ? "Generating Part 3..." : "Get Part 3 feedback"}
               </button>
@@ -870,7 +874,7 @@ export default function OteSpeakingPart34Practice({ nativeRoutes = false, user =
                 className="ote-training-primary-link"
                 type="button"
                 onClick={() => handleGenerateFeedback("part-4")}
-                disabled={!hasPart4Recording || Boolean(feedbackLoading)}
+                disabled={!hasPart4Recording || Boolean(feedbackLoading) || Boolean(part4FeedbackResult?.feedback)}
               >
                 {feedbackLoading === "part-4" ? "Generating Part 4..." : "Get Part 4 feedback"}
               </button>
@@ -878,11 +882,17 @@ export default function OteSpeakingPart34Practice({ nativeRoutes = false, user =
             {feedbackError ? <p className="ote-mic-error">{feedbackError}</p> : null}
             <SpeakingFeedbackPanel
               feedbackResult={part3FeedbackResult}
+              recordings={recordings}
+              onRegenerate={(edits) => handleGenerateFeedback("part-3", edits)}
+              busy={Boolean(feedbackLoading)}
               questions={[selectedSet.talkPrompt]}
               title="OTE Part 3 talk feedback"
             />
             <SpeakingFeedbackPanel
               feedbackResult={part4FeedbackResult}
+              recordings={recordings}
+              onRegenerate={(edits) => handleGenerateFeedback("part-4", edits)}
+              busy={Boolean(feedbackLoading)}
               questions={steps.filter((step) => step.kind === "question").map((step) => step.prompt)}
               title="OTE Part 4 follow-up feedback"
             />

@@ -3,6 +3,11 @@ const functions = require("firebase-functions");
 const admin     = require("firebase-admin");
 const nodemailer = require("nodemailer");
 const nodeCrypto = require("crypto");
+const {
+  TRANSCRIPTION_MODEL,
+  buildSpeakingTranscriptionForm,
+  getReviewedSpeakingTranscripts,
+} = require("./speaking-transcripts");
 const {aggregateAnalyticsEvent} = require("./activityAnalytics");
 const {buildSiteAccessEmail} = require("./site-access-email");
 const {buildPasswordResetEmail} = require("./password-reset-email");
@@ -3411,22 +3416,7 @@ async function transcribeAudioItem(audioItem, index, maxCharacters = 2000) {
     );
   }
 
-  const blob = new Blob([buffer], { type: audioItem.mime || "audio/webm" });
-  const form = new FormData();
-  form.append("file", blob, audioItem.name || `speaking-part1-q${index + 1}.webm`);
-  form.append("model", "gpt-4o-mini-transcribe");
-  form.append("language", "en");
-  form.append("response_format", "json");
-  form.append(
-    "prompt",
-    [
-      "Transcribe the speaker as literally as possible for English speaking exam feedback.",
-      "Keep grammar mistakes, word choice mistakes, repetitions, false starts, fillers such as um, er, like, you know, and unfinished phrases.",
-      "Do not rewrite, polish, or correct the speaker's English.",
-      "Use normal punctuation only where it helps readability.",
-      "Umm, er, like, you know, I mean, sort of, kind of.",
-    ].join(" ")
-  );
+  const form = buildSpeakingTranscriptionForm(audioItem, buffer, index);
 
   let apiResponse;
   try {
@@ -3622,11 +3612,11 @@ exports.transcribeStaffAudio = functions
     if (!base64 || !/^[A-Za-z0-9+/]+={0,2}$/.test(base64) || !mime) {
       throw new functions.https.HttpsError("invalid-argument", "Upload a supported audio file.");
     }
-    const transcript = await transcribeAudioItem({ base64, name, mime }, 50000);
+    const transcript = await transcribeAudioItem({ base64, name, mime }, 0, 12000);
     if (!transcript) {
       throw new functions.https.HttpsError("invalid-argument", "No speech could be transcribed from this file.");
     }
-    return { transcript, model: "gpt-4o-mini-transcribe" };
+    return { transcript, model: TRANSCRIPTION_MODEL };
   });
 
 exports.generateStaffTranscriptFeedback = functions
@@ -7465,6 +7455,8 @@ exports.generateAptisSpeakingPart1Feedback = functions
       );
     }
 
+    const reviewedTranscripts = getReviewedSpeakingTranscripts(data?.editedTranscripts, questions.map((question) => question.id), 2000);
+
     const model = DEFAULT_ASSESSMENT_FEEDBACK_MODEL;
     const creditReservation = await consumeWritingFeedbackCredits(
       context,
@@ -7474,7 +7466,7 @@ exports.generateAptisSpeakingPart1Feedback = functions
 
     let transcripts;
     try {
-      transcripts = await Promise.all(recordings.map((item, index) => transcribeAudioItem(item, index)));
+      transcripts = reviewedTranscripts || await Promise.all(recordings.map((item, index) => transcribeAudioItem(item, index, 2000)));
     } catch (error) {
       await refundWritingFeedbackCredits(context, creditReservation);
       throw error;
@@ -7559,7 +7551,9 @@ exports.generateAptisSpeakingPart1Feedback = functions
       feedback,
       meta: {
         model,
-        transcriptionModel: "gpt-4o-mini-transcribe",
+        transcriptionModel: reviewedTranscripts ? null : TRANSCRIPTION_MODEL,
+        transcriptSource: reviewedTranscripts ? "reviewed" : "automatic",
+        transcriptMaxCharacters: 2000,
         responseId: responseJson?.id || null,
         usage: responseJson?.usage || null,
         generatedAt: new Date().toISOString(),
@@ -7605,6 +7599,8 @@ exports.generateAptisSpeakingPart2Feedback = functions
       );
     }
 
+    const reviewedTranscripts = getReviewedSpeakingTranscripts(data?.editedTranscripts, task.questions.map((question) => question.id), 2400);
+
     const model = DEFAULT_ASSESSMENT_FEEDBACK_MODEL;
     const creditReservation = await consumeWritingFeedbackCredits(
       context,
@@ -7614,7 +7610,7 @@ exports.generateAptisSpeakingPart2Feedback = functions
 
     let transcripts;
     try {
-      transcripts = await Promise.all(recordings.map((item, index) => transcribeAudioItem(item, index)));
+      transcripts = reviewedTranscripts || await Promise.all(recordings.map((item, index) => transcribeAudioItem(item, index, 2400)));
     } catch (error) {
       await refundWritingFeedbackCredits(context, creditReservation);
       throw error;
@@ -7703,7 +7699,9 @@ exports.generateAptisSpeakingPart2Feedback = functions
       feedback,
       meta: {
         model,
-        transcriptionModel: "gpt-4o-mini-transcribe",
+        transcriptionModel: reviewedTranscripts ? null : TRANSCRIPTION_MODEL,
+        transcriptSource: reviewedTranscripts ? "reviewed" : "automatic",
+        transcriptMaxCharacters: 2400,
         responseId: responseJson?.id || null,
         usage: responseJson?.usage || null,
         generatedAt: new Date().toISOString(),
@@ -7749,6 +7747,8 @@ exports.generateAptisSpeakingPart3Feedback = functions
       );
     }
 
+    const reviewedTranscripts = getReviewedSpeakingTranscripts(data?.editedTranscripts, task.questions.map((question) => question.id), 2400);
+
     const model = DEFAULT_ASSESSMENT_FEEDBACK_MODEL;
     const creditReservation = await consumeWritingFeedbackCredits(
       context,
@@ -7758,7 +7758,7 @@ exports.generateAptisSpeakingPart3Feedback = functions
 
     let transcripts;
     try {
-      transcripts = await Promise.all(recordings.map((item, index) => transcribeAudioItem(item, index)));
+      transcripts = reviewedTranscripts || await Promise.all(recordings.map((item, index) => transcribeAudioItem(item, index, 2400)));
     } catch (error) {
       await refundWritingFeedbackCredits(context, creditReservation);
       throw error;
@@ -7847,7 +7847,9 @@ exports.generateAptisSpeakingPart3Feedback = functions
       feedback,
       meta: {
         model,
-        transcriptionModel: "gpt-4o-mini-transcribe",
+        transcriptionModel: reviewedTranscripts ? null : TRANSCRIPTION_MODEL,
+        transcriptSource: reviewedTranscripts ? "reviewed" : "automatic",
+        transcriptMaxCharacters: 2400,
         responseId: responseJson?.id || null,
         usage: responseJson?.usage || null,
         generatedAt: new Date().toISOString(),
@@ -7893,6 +7895,8 @@ exports.generateAptisSpeakingPart4Feedback = functions
       );
     }
 
+    const reviewedTranscripts = getReviewedSpeakingTranscripts(data?.editedTranscripts, ["part4-talk"], 4200);
+
     const model = DEFAULT_ASSESSMENT_FEEDBACK_MODEL;
     const creditReservation = await consumeWritingFeedbackCredits(
       context,
@@ -7902,7 +7906,7 @@ exports.generateAptisSpeakingPart4Feedback = functions
 
     let transcripts;
     try {
-      transcripts = await Promise.all(recordings.map((item, index) => transcribeAudioItem(item, index)));
+      transcripts = reviewedTranscripts || await Promise.all(recordings.map((item, index) => transcribeAudioItem(item, index, 4200)));
     } catch (error) {
       await refundWritingFeedbackCredits(context, creditReservation);
       throw error;
@@ -7990,7 +7994,9 @@ exports.generateAptisSpeakingPart4Feedback = functions
       feedback,
       meta: {
         model,
-        transcriptionModel: "gpt-4o-mini-transcribe",
+        transcriptionModel: reviewedTranscripts ? null : TRANSCRIPTION_MODEL,
+        transcriptSource: reviewedTranscripts ? "reviewed" : "automatic",
+        transcriptMaxCharacters: 4200,
         responseId: responseJson?.id || null,
         usage: responseJson?.usage || null,
         generatedAt: new Date().toISOString(),
@@ -8032,6 +8038,24 @@ exports.generateOteSpeakingFeedback = functions
       );
     }
 
+    const reviewedTranscripts = getReviewedSpeakingTranscripts(data?.editedTranscripts, recordings.map((recording) => recording.id), 3200);
+    let savedAttempt = null;
+    if (data?.attemptId) {
+      const attemptId = cleanString(data.attemptId, 120);
+      if (!reviewedTranscripts || !/^[a-zA-Z0-9_-]+$/.test(attemptId) || !payload.mockId) {
+        throw new functions.https.HttpsError("invalid-argument", "Choose a saved speaking mock to update.");
+      }
+      const userRef = firestore.doc(`users/${context.auth.uid}/oteMockAttempts/${attemptId}`);
+      const mirrorRef = firestore.doc(`oteMockAttempts/${attemptId}`);
+      const [userSnap, mirrorSnap] = await Promise.all([userRef.get(), mirrorRef.get()]);
+      if (!userSnap.exists || userSnap.data()?.studentUid !== context.auth.uid ||
+          userSnap.data()?.module !== "speaking" || userSnap.data()?.mockId !== payload.mockId ||
+          (mirrorSnap.exists && mirrorSnap.data()?.studentUid !== context.auth.uid)) {
+        throw new functions.https.HttpsError("permission-denied", "This saved speaking mock cannot be updated by this account.");
+      }
+      savedAttempt = {userRef, mirrorRef: mirrorSnap.exists ? mirrorRef : null};
+    }
+
     const model = DEFAULT_ASSESSMENT_FEEDBACK_MODEL;
     const creditTaskType = isMock ? "ote_speaking_mock" : "ote_speaking_part";
     const creditReservation = await consumeWritingFeedbackCredits(
@@ -8042,7 +8066,7 @@ exports.generateOteSpeakingFeedback = functions
 
     let transcripts;
     try {
-      transcripts = await Promise.all(recordings.map((item, index) => transcribeAudioItem(item, index)));
+      transcripts = reviewedTranscripts || await Promise.all(recordings.map((item, index) => transcribeAudioItem(item, index, 3200)));
     } catch (error) {
       await refundWritingFeedbackCredits(context, creditReservation);
       throw error;
@@ -8128,12 +8152,14 @@ exports.generateOteSpeakingFeedback = functions
 
     feedback = postProcessOteSpeakingFeedback(feedback, items);
 
-    return {
+    const result = {
       transcripts: items,
       feedback,
       meta: {
         model,
-        transcriptionModel: "gpt-4o-mini-transcribe",
+        transcriptionModel: reviewedTranscripts ? null : TRANSCRIPTION_MODEL,
+        transcriptSource: reviewedTranscripts ? "reviewed" : "automatic",
+        transcriptMaxCharacters: 3200,
         responseId: responseJson?.id || null,
         usage: responseJson?.usage || null,
         generatedAt: new Date().toISOString(),
@@ -8144,6 +8170,24 @@ exports.generateOteSpeakingFeedback = functions
         mockId: payload.mockId,
       },
     };
+    if (savedAttempt) {
+      try {
+        const update = {
+          aiFeedback: feedback,
+          aiFeedbackMeta: result.meta,
+          aiFeedbackTranscripts: items,
+          updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+        };
+        const batch = firestore.batch();
+        batch.update(savedAttempt.userRef, update);
+        if (savedAttempt.mirrorRef) batch.update(savedAttempt.mirrorRef, update);
+        await batch.commit();
+      } catch (error) {
+        console.error("[generateOteSpeakingFeedback] Could not save reviewed mock feedback", error);
+        result.meta.saveError = "Your revised feedback is shown below, but the saved mock could not be updated.";
+      }
+    }
+    return result;
   });
 
 exports.generateOteLevelProductionFeedback = functions
@@ -8276,7 +8320,7 @@ exports.generateOteLevelProductionFeedback = functions
         feedback,
         meta: {
           model,
-          transcriptionModel: "gpt-4o-mini-transcribe",
+          transcriptionModel: TRANSCRIPTION_MODEL,
           responseId: responseJson?.id || null,
           usage: responseJson?.usage || null,
           generatedAt: new Date().toISOString(),
@@ -8304,7 +8348,7 @@ exports.generateOteLevelProductionFeedback = functions
       reportEmailed,
       meta: {
         model,
-        transcriptionModel: "gpt-4o-mini-transcribe",
+        transcriptionModel: TRANSCRIPTION_MODEL,
         responseId: responseJson?.id || null,
         usage: responseJson?.usage || null,
         generatedAt: new Date().toISOString(),

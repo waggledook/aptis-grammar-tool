@@ -288,7 +288,7 @@ async function ensureAudioContext() {
       setPhase("announce");
     }
 
-    async function requestPart4Feedback() {
+    async function requestPart4Feedback(editedTranscripts = null) {
       if (!user) {
         setFeedbackError("Sign in to get AI feedback.");
         return;
@@ -302,6 +302,7 @@ async function ensureAudioContext() {
       setFeedbackError("");
       try {
         const result = await fb.requestAptisSpeakingPart4Feedback({
+          editedTranscripts: Array.isArray(editedTranscripts) ? editedTranscripts : null,
           task: {
             id: task?.id || "",
             title: task?.title || "",
@@ -566,7 +567,7 @@ function playBeep(freq = 600, seconds = 1.0){
     <button
       className="btn primary"
       onClick={requestPart4Feedback}
-      disabled={!user || feedbackLoading || !file?.blob}
+      disabled={!user || feedbackLoading || Boolean(feedbackResult?.feedback) || !file?.blob}
       title={!user ? "Sign in to get AI feedback" : "Generate transcript-based written feedback"}
     >
       {feedbackLoading ? "Getting feedback..." : "Get AI feedback"}
@@ -619,7 +620,7 @@ function playBeep(freq = 600, seconds = 1.0){
         </section>
       </div>
       {phase === "summary" && feedbackResult?.feedback && (
-        <SpeakingFeedbackPanel feedbackResult={feedbackResult} questions={questions} />
+        <SpeakingFeedbackPanel feedbackResult={feedbackResult} questions={questions} recordings={[file]} onRegenerate={requestPart4Feedback} busy={feedbackLoading} />
       )}
       </>
     );

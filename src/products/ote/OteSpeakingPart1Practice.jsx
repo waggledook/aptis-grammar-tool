@@ -591,7 +591,7 @@ export default function OteSpeakingPart1Practice({ nativeRoutes = false, user = 
     stop();
   }
 
-  async function handleGenerateFeedback() {
+  async function handleGenerateFeedback(editedTranscripts = null) {
     if (!user) {
       onRequireSignIn?.();
       setFeedbackError("Sign in to generate OTE speaking feedback.");
@@ -606,6 +606,7 @@ export default function OteSpeakingPart1Practice({ nativeRoutes = false, user = 
         .filter(Boolean);
       const feedbackAudio = await recordingsToFeedbackAudio(orderedRecordings, `ote-part-1-${selectedSet.id}`);
       const result = await requestOteSpeakingFeedback({
+        editedTranscripts: Array.isArray(editedTranscripts) ? editedTranscripts : null,
         partId: "part-1",
         task: {
           id: selectedSet.id,
@@ -809,7 +810,7 @@ export default function OteSpeakingPart1Practice({ nativeRoutes = false, user = 
                 className="ote-training-primary-link"
                 type="button"
                 onClick={handleGenerateFeedback}
-                disabled={!recordings.length || feedbackLoading}
+                disabled={!recordings.length || feedbackLoading || Boolean(feedbackResult?.feedback)}
               >
                 {feedbackLoading ? "Generating feedback..." : "Get AI feedback"}
               </button>
@@ -817,6 +818,9 @@ export default function OteSpeakingPart1Practice({ nativeRoutes = false, user = 
             {feedbackError ? <p className="ote-mic-error">{feedbackError}</p> : null}
             <SpeakingFeedbackPanel
               feedbackResult={feedbackResult}
+              recordings={recordings}
+              onRegenerate={handleGenerateFeedback}
+              busy={Boolean(feedbackLoading)}
               questions={questions.filter((question) => !question.isPractice).map((question) => question.prompt)}
               title="OTE Part 1 feedback"
             />
