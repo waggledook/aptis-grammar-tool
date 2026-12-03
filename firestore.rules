@@ -425,6 +425,93 @@ service cloud.firestore {
     }
 
     // ── 8d) Assigned activities (teacher-assigned site tasks) ──────────
+    // Cambridge assignments: separate records, submissions and feedback.
+    match /cambridgeAssignments/{assignmentId} {
+      function staff() {
+        return request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['teacher', 'admin'];
+      }
+      function linked(studentUid, teacherUid) {
+        return get(/databases/$(database)/documents/users/$(studentUid)).data.teacherId == teacherUid;
+      }
+      function ownsAssignment(a) { return staff() && a.teacherUid == request.auth.uid; }
+      function student(a) { return request.auth != null && a.studentUid == request.auth.uid; }
+      function currentTeacher(a) { return ownsAssignment(a) && linked(a.studentUid, a.teacherUid); }
+      function validWorkStatus(a) {
+        let work = getAfter(/databases/$(database)/documents/cambridgeAssignments/$(assignmentId)/work/response).data;
+        return work.updatedAt == request.time
+          && a.submittedAt == work.submittedAt
+          && ((work.submittedAt == null && a.workStatus == 'in-progress') || (work.submittedAt == request.time && a.workStatus == 'submitted'));
+      }
+      function validReviewStatus(a) {
+        let review = getAfter(/databases/$(database)/documents/cambridgeAssignments/$(assignmentId)/reviews/teacher).data;
+        return a.workStatus == 'reviewed' && a.reviewedAt == request.time && review.reviewedAt == request.time;
+      }
+      allow create: if staff()
+        && request.resource.data.keys().hasOnly(['groupId','app','schemaVersion','teacherUid','teacherName','studentUid','studentName','className','title','instructions','dueAt','activity','status','workStatus','submittedAt','reviewedAt','createdAt','updatedAt'])
+        && request.resource.data.teacherUid == request.auth.uid
+        && linked(request.resource.data.studentUid, request.auth.uid)
+        && request.resource.data.app == 'cambridge' && request.resource.data.schemaVersion == 1
+        && request.resource.data.groupId is string && request.resource.data.groupId.size() <= 100
+        && request.resource.data.title is string && request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 160
+        && request.resource.data.instructions is string && request.resource.data.instructions.size() <= 5000
+        && request.resource.data.activity is map && request.resource.data.activity.kind in ['trainer','use-of-english','writing']
+        && (request.resource.data.dueAt == null || request.resource.data.dueAt is string)
+        && request.resource.data.status == 'active' && request.resource.data.workStatus == 'assigned'
+        && request.resource.data.submittedAt == null && request.resource.data.reviewedAt == null
+        && request.resource.data.createdAt == request.time && request.resource.data.updatedAt == request.time;
+      allow get: if (request.auth != null && (student(resource.data) || ownsAssignment(resource.data)))
+        || (staff() && !exists(/databases/$(database)/documents/cambridgeAssignments/$(assignmentId)));
+      allow list: if student(resource.data) || ownsAssignment(resource.data);
+      allow update: if request.resource.data.updatedAt == request.time && (
+        (currentTeacher(resource.data)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','updatedAt'])
+          && request.resource.data.status in ['active','archived'])
+        || (student(resource.data) && linked(resource.data.studentUid,resource.data.teacherUid) && resource.data.status == 'active'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['workStatus','submittedAt','updatedAt'])
+          && validWorkStatus(request.resource.data))
+        || (currentTeacher(resource.data)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['workStatus','reviewedAt','updatedAt'])
+          && validReviewStatus(request.resource.data))
+      );
+      allow delete: if false;
+
+      match /work/{workId} {
+        function assignment() { return get(/databases/$(database)/documents/cambridgeAssignments/$(assignmentId)).data; }
+        function validWork() {
+          let w = request.resource.data;
+          return workId == 'response'
+            && w.keys().hasOnly(['answers','revision','startedAt','updatedAt','submittedAt','submissionId'])
+            && w.answers is map && w.answers.size() <= 100 && w.revision is int
+            && w.updatedAt == request.time
+            && ((w.submittedAt == null && w.submissionId == null)
+              || (w.submittedAt == request.time && w.submissionId is string && w.submissionId.size() > 0 && w.submissionId.size() <= 100));
+        }
+        allow read: if student(assignment()) || currentTeacher(assignment());
+        allow create: if student(assignment()) && linked(assignment().studentUid,assignment().teacherUid) && assignment().status == 'active'
+          && validWork() && request.resource.data.revision == 1 && request.resource.data.startedAt == request.time;
+        allow update: if student(assignment()) && linked(assignment().studentUid,assignment().teacherUid) && assignment().status == 'active'
+          && resource.data.submittedAt == null && validWork()
+          && request.resource.data.revision == resource.data.revision + 1
+          && request.resource.data.startedAt == resource.data.startedAt;
+        allow delete: if false;
+      }
+      match /reviews/{reviewId} {
+        function assignment() { return get(/databases/$(database)/documents/cambridgeAssignments/$(assignmentId)).data; }
+        function criterion(r,key) { return !(key in r) || (r[key] is int && r[key] >= 0 && r[key] <= 5); }
+        allow read: if student(assignment()) || currentTeacher(assignment());
+        allow create, update: if reviewId == 'teacher' && currentTeacher(assignment())
+          && request.resource.data.keys().hasOnly(['feedback','rubric','submissionId','reviewedAt','teacherUid'])
+          && request.resource.data.teacherUid == request.auth.uid && request.resource.data.reviewedAt == request.time
+          && request.resource.data.feedback is string && request.resource.data.feedback.size() <= 20000
+          && request.resource.data.rubric is map && request.resource.data.rubric.keys().hasOnly(['Content','Communicative Achievement','Organisation','Language'])
+          && criterion(request.resource.data.rubric,'Content') && criterion(request.resource.data.rubric,'Communicative Achievement')
+          && criterion(request.resource.data.rubric,'Organisation') && criterion(request.resource.data.rubric,'Language')
+          && get(/databases/$(database)/documents/cambridgeAssignments/$(assignmentId)/work/response).data.submittedAt != null
+          && request.resource.data.submissionId == get(/databases/$(database)/documents/cambridgeAssignments/$(assignmentId)/work/response).data.submissionId;
+        allow delete: if false;
+      }
+    }
+
     match /assignedActivities/{assignmentId} {
       allow create: if
         isTeacherOrAdmin() &&
