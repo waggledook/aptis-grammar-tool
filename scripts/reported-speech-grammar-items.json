@@ -292,7 +292,7 @@
     "id": "c1_rep_long_08",
     "level": "C1",
     "tag": "Reported Speech",
-    "sentence": "Her lawyer ___ that the contract be rewritten to protect her rights.",
+    "sentence": "Her lawyer ___ to protect her rights.",
     "options": [
       "insisted that the contract be rewritten",
       "insisted on rewrite the contract",
@@ -300,9 +300,9 @@
     ],
     "answerIndex": 0,
     "explanations": [
-      "Correct: 'Insist that + subject + base verb' is the correct formal structure.",
+      "Correct: 'Be rewritten' is the passive subjunctive. It follows 'insisted that' here to report a demand.",
       "Incorrect: 'insisted on rewrite' is ungrammatical; it should be 'insisted on rewriting'.",
-      "Incorrect: 'threatened them with rewrite' is ungrammatical; it should be 'threatened to rewrite'."
+      "Incorrect: 'Threatened them with' takes a noun or an -ing form, as in 'threatened them with legal action'."
     ]
   },
   {

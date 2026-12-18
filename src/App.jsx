@@ -1589,7 +1589,7 @@ return (
           </RequireTeacher>
         }
       />
-      <Route path="/teacher/transcription" element={<RequireTeacher user={user}><TeacherTranscription /></RequireTeacher>} />
+      <Route path="/teacher/transcription" element={<RequireTeacher user={user}><TeacherTranscription key={user?.uid} user={user} /></RequireTeacher>} />
       <Route
         path="*"
         element={
@@ -3461,7 +3461,7 @@ return (
     </RequireTeacher>
   }
 />
-<Route path="/teacher/transcription" element={<RequireTeacher user={user}><TeacherTranscription /></RequireTeacher>} />
+<Route path="/teacher/transcription" element={<RequireTeacher user={user}><TeacherTranscription key={user?.uid} user={user} /></RequireTeacher>} />
 <Route
   path="/admin"
   element={<AdminDashboard user={user} />}

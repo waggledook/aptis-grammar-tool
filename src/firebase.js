@@ -603,6 +603,32 @@ export async function requestStaffTranscriptFeedback(payload) {
   return result.data;
 }
 
+export async function saveTeacherTranscription(userId, id, data) {
+  if (!userId || auth.currentUser?.uid !== userId) {
+    throw new Error("Sign in again to save your transcription results.");
+  }
+  await setDoc(doc(db, "users", userId, "teacherTranscriptions", id), {
+    ...data,
+    updatedAt: serverTimestamp(),
+  });
+}
+
+export async function fetchTeacherTranscriptions(userId) {
+  if (!userId || auth.currentUser?.uid !== userId) {
+    throw new Error("Sign in again to view your saved transcription results.");
+  }
+  const snap = await getDocs(query(
+    collection(db, "users", userId, "teacherTranscriptions"),
+    orderBy("updatedAt", "desc"),
+    limit(50)
+  ));
+  return snap.docs.map((item) => ({
+    ...item.data(),
+    id: item.id,
+    updatedAt: item.data().updatedAt?.toDate?.().toISOString() || "",
+  }));
+}
+
 export async function requestOteLevelProductionFeedback(payload) {
   const generateOteLevelProductionFeedback = httpsCallable(
     functionsRegion,

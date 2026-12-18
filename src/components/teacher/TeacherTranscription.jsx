@@ -6,6 +6,8 @@ import { blobToBase64 } from "../../products/ote/utils/speakingFeedback.js";
 import SpeakingFeedbackPanel from "../speaking/SpeakingFeedbackPanel.jsx";
 import { TRANSCRIPTION_APPS, TRANSCRIPTION_TASK_GROUPS } from "./teacherTranscriptionCatalog.js";
 import Seo from "../common/Seo.jsx";
+import useTeacherTranscriptionHistory from "./useTeacherTranscriptionHistory.js";
+import { buildTeacherTranscriptionSnapshot, createTranscriptionSession, restoreTeacherTranscriptionRecordings } from "./teacherTranscriptionStorage.js";
 import "./TeacherTranscription.css";
 
 const MAX_AUDIO_BYTES = 6 * 1024 * 1024;
@@ -30,7 +32,7 @@ function readableError(error) {
     .trim();
 }
 
-export default function TeacherTranscription() {
+export default function TeacherTranscription({ user }) {
   const inputRef = useRef(null);
   const objectUrlsRef = useRef(new Set());
   const [recordings, setRecordings] = useState([]);
@@ -45,6 +47,7 @@ export default function TeacherTranscription() {
   const [transcribeProgress, setTranscribeProgress] = useState("");
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
+  const [session, setSession] = useState(createTranscriptionSession);
   const groups = TRANSCRIPTION_TASK_GROUPS.filter((group) => group.app === app);
   const selectedGroup = groups.find((group) => group.id === taskType);
   const selectedTask = selectedGroup?.tasks.find((task) => task.id === taskId);
@@ -59,6 +62,12 @@ export default function TeacherTranscription() {
   const totalTranscriptLength = recordings.reduce((total, recording) => total + recording.transcript.length, 0);
   const feedbackReady = allTranscribed && recordings.every((recording) => recording.transcript.trim()) && mappingValid && totalTranscriptLength <= 24000 &&
     recordings.every((recording) => recording.transcript.length <= 12000);
+  const snapshotJson = JSON.stringify(buildTeacherTranscriptionSnapshot({
+    recordings, app, taskType, taskId, taskPrompt, feedback, feedbackResult,
+    taskTitle: selectedTask?.title || selectedGroup?.label || "Transcription only",
+  }));
+  const { history, loading: historyLoading, historyError, saveStatus, saveError, retrySave } = useTeacherTranscriptionHistory(user?.uid, session, snapshotJson);
+  const switchingDisabled = Boolean(busy) || saveStatus === "saving" || saveStatus === "error";
 
   useEffect(() => {
     const urls = objectUrlsRef.current;
@@ -68,6 +77,46 @@ export default function TeacherTranscription() {
   function clearFeedback() {
     setFeedback("");
     setFeedbackResult(null);
+  }
+
+  function releaseAudio() {
+    objectUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
+    objectUrlsRef.current.clear();
+  }
+
+  function startNew() {
+    if (switchingDisabled) return;
+    releaseAudio();
+    setSession(createTranscriptionSession());
+    setRecordings([]);
+    setApp("");
+    setTaskType("");
+    setTaskId("");
+    setTaskPrompt("");
+    clearFeedback();
+    setError("");
+    setCopied(false);
+  }
+
+  function openSaved(saved) {
+    if (switchingDisabled) return;
+    releaseAudio();
+    const restored = restoreTeacherTranscriptionRecordings(saved.recordings);
+    const context = {
+      recordings: restored, app: saved.app, taskType: saved.taskType, taskId: saved.taskId,
+      taskPrompt: saved.taskPrompt, taskTitle: saved.taskTitle,
+      feedback: saved.feedback, feedbackResult: saved.feedbackResult,
+    };
+    setSession({ id: saved.id, createdAt: saved.createdAt, savedSnapshot: JSON.stringify(buildTeacherTranscriptionSnapshot(context)) });
+    setRecordings(restored);
+    setApp(saved.app);
+    setTaskType(saved.taskType);
+    setTaskId(saved.taskId);
+    setTaskPrompt(saved.taskPrompt);
+    setFeedback(saved.feedback);
+    setFeedbackResult(saved.feedbackResult);
+    setError("");
+    setCopied(false);
   }
 
   function getQuestionIndex(fileName, fallback, count) {
@@ -122,6 +171,7 @@ export default function TeacherTranscription() {
       objectUrlsRef.current.delete(row.url);
     }
     setRecordings((current) => current.filter((recording) => recording.id !== id));
+    if (recordings.length === 1) setSession(createTranscriptionSession());
     clearFeedback();
   }
 
@@ -157,7 +207,6 @@ export default function TeacherTranscription() {
     if (!taskType || !feedbackReady || busy) return;
     setBusy("feedback");
     setError("");
-    clearFeedback();
     try {
       const result = await requestStaffTranscriptFeedback({
         taskType,
@@ -167,8 +216,8 @@ export default function TeacherTranscription() {
         questions: taskQuestions,
         question: selectedTask?.prompt || "",
       });
-      if (typeof result.feedback === "string") setFeedback(result.feedback);
-      else setFeedbackResult(result);
+      setFeedback(typeof result.feedback === "string" ? result.feedback : "");
+      setFeedbackResult(result);
     } catch (caught) {
       setError(readableError(caught));
     } finally {
@@ -200,6 +249,38 @@ export default function TeacherTranscription() {
           <p>Drop in one recording or a complete speaking set, then request one feedback report for the selected task.</p>
         </div>
       </header>
+
+      <section className="teacher-transcription-card teacher-transcription-history" aria-labelledby="saved-transcriptions-heading">
+        <div className="teacher-transcription-result-heading">
+          <div>
+            <h2 id="saved-transcriptions-heading">Saved transcriptions &amp; feedback</h2>
+            <p className="teacher-transcription-note">Results save automatically to your account. Reopen a saved set here or start a new one.</p>
+          </div>
+          <button type="button" className="teacher-transcription-secondary" disabled={switchingDisabled || !recordings.length} onClick={startNew}>New transcription</button>
+        </div>
+        <div aria-live="polite" role="status">
+          {saveStatus === "saving" && <p className="teacher-transcription-note">Saving results…</p>}
+          {saveStatus === "saved" && <p className="teacher-transcription-save-success"><Check size={16} aria-hidden="true" /> All changes saved</p>}
+        </div>
+        {saveStatus === "error" && <div className="teacher-transcription-row-error" role="alert">
+          <p>Results could not be saved. Keep this page open and retry. {readableError(saveError)}</p>
+          <button type="button" className="teacher-transcription-secondary" onClick={retrySave}>Retry saving</button>
+        </div>}
+        {historyLoading && <p className="teacher-transcription-note">Loading saved results…</p>}
+        {historyError && <p className="teacher-transcription-row-error" role="alert">Could not load saved results. {historyError}</p>}
+        {!historyLoading && !historyError && !history.length && <p className="teacher-transcription-note">Your transcriptions will appear here as soon as they are generated.</p>}
+        {history.length > 0 && <ul className="teacher-transcription-history-list" aria-label="Recent saved results">
+          {history.map((saved) => <li key={saved.id}>
+            <div>
+              <strong>{saved.recordings.map((recording) => recording.name).join(", ")}</strong>
+              <span>{saved.taskTitle} · {saved.feedback || saved.feedbackResult ? "With feedback" : "Transcript only"}{saved.updatedAt ? ` · ${new Date(saved.updatedAt).toLocaleString()}` : ""}</span>
+            </div>
+            <button type="button" className="teacher-transcription-secondary" disabled={switchingDisabled || saved.id === session.id} onClick={() => openSaved(saved)} aria-label={`Open saved transcription: ${saved.recordings.map((recording) => recording.name).join(", ")}`}>
+              {saved.id === session.id ? "Current set" : "Open"}
+            </button>
+          </li>)}
+        </ul>}
+      </section>
 
       <div className="teacher-transcription-layout">
         <section className="teacher-transcription-card" aria-labelledby="upload-heading">
@@ -234,7 +315,8 @@ export default function TeacherTranscription() {
                 <div><strong>{index + 1}. {recording.file.name}</strong><span>{(recording.file.size / 1024 / 1024).toFixed(2)} MB</span></div>
                 <button className="teacher-transcription-secondary" type="button" disabled={Boolean(busy)} onClick={() => removeRecording(recording.id)}>Remove</button>
               </div>
-              <audio controls src={recording.url} aria-label={`Recording ${index + 1}`} />
+              {recording.url ? <audio controls src={recording.url} aria-label={`Recording ${index + 1}`} />
+                : <p className="teacher-transcription-note">Saved transcript · audio is not stored.</p>}
               {selectedTask && taskQuestions.length > 1 && <>
                 <label htmlFor={`recording-question-${recording.id}`}>Match to question</label>
                 <select
@@ -260,7 +342,7 @@ export default function TeacherTranscription() {
                   clearFeedback();
                   setCopied(false);
                 }} />
-                <p className="teacher-transcription-note">Listen above and correct transcription mistakes. Keep the speaker’s grammar mistakes and repetitions.</p>
+                <p className="teacher-transcription-note">{recording.url ? "Listen above and correct transcription mistakes." : "Review and edit the saved transcript."} Keep the speaker’s grammar mistakes and repetitions.</p>
               </>}
               {recording.error && <p className="teacher-transcription-row-error" role="alert">{recording.error}</p>}
             </li>)}
@@ -268,7 +350,7 @@ export default function TeacherTranscription() {
           <button className="teacher-transcription-primary" type="button" disabled={!recordings.length || allTranscribed || Boolean(busy)} onClick={transcribe}>
             {busy === "transcribing" ? transcribeProgress : "Transcribe recordings"}
           </button>
-          <p className="teacher-transcription-note">The audio is sent to the existing transcription service. It is not saved to your profile.</p>
+          <p className="teacher-transcription-note">Transcripts and feedback save automatically to your account. Audio files are sent for transcription and are not stored.</p>
         </section>
 
         <section className="teacher-transcription-card" aria-labelledby="context-heading">
@@ -323,7 +405,7 @@ export default function TeacherTranscription() {
               maxLength={1800}
               rows={5}
               placeholder="Paste the question, prompt, or bullet points here for more specific feedback."
-              onChange={(event) => { setTaskPrompt(event.target.value); setFeedback(""); }}
+              onChange={(event) => { setTaskPrompt(event.target.value); clearFeedback(); }}
               disabled={Boolean(busy)}
             />
           </>}
@@ -355,7 +437,7 @@ export default function TeacherTranscription() {
         <h2 id="feedback-heading">AI feedback</h2>
         <p className="teacher-transcription-text">{feedback}</p>
       </section>}
-      {feedbackResult && <div className="teacher-transcription-structured-result">
+      {feedbackResult && !feedback && <div className="teacher-transcription-structured-result">
         <SpeakingFeedbackPanel feedbackResult={feedbackResult} questions={feedbackResult.transcripts?.map((item) => item.question) || []} title={`${selectedGroup?.label || "Speaking"} feedback`} />
       </div>}
     </main>

@@ -144,10 +144,20 @@
 .teacher-transcription-text { margin: .5rem 0 0; white-space: pre-wrap; line-height: 1.7; overflow-wrap: anywhere; }
 .teacher-transcription-task-preview { margin-top: 1rem; padding: .85rem; border-radius: 10px; background: rgba(113, 160, 227, .11); line-height: 1.5; }
 .teacher-transcription-task-preview p { margin: .4rem 0 0; color: #d8e6f6; }
+.teacher-transcription-history { margin-top: 1rem; }
+.teacher-transcription-history h2 { margin-bottom: .4rem; }
+.teacher-transcription-history .teacher-transcription-note { margin: .4rem 0; }
+.teacher-transcription-save-success { display: flex; align-items: center; gap: .4rem; color: #a5e5bd; font-size: .88rem; }
+.teacher-transcription-history-list { display: grid; gap: .6rem; max-height: 300px; overflow-y: auto; margin: 1rem 0 0; padding: 0; list-style: none; }
+.teacher-transcription-history-list li { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .8rem; border: 1px solid rgba(148, 177, 221, .2); border-radius: 10px; background: #0e1c32; }
+.teacher-transcription-history-list li > div { display: grid; gap: .3rem; min-width: 0; overflow-wrap: anywhere; }
+.teacher-transcription-history-list span { color: #adc1d9; font-size: .82rem; }
+.teacher-transcription-history-list button { flex-shrink: 0; }
 
 @media (max-width: 720px) {
   .teacher-transcription-layout { grid-template-columns: 1fr; }
   .teacher-transcription-header { flex-direction: column; }
   .teacher-transcription-result-heading { flex-wrap: wrap; }
   .teacher-transcription-file-head { flex-wrap: wrap; }
+  .teacher-transcription-history-list li { align-items: flex-start; flex-wrap: wrap; }
 }

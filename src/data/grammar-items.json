@@ -250,13 +250,13 @@
       "id": "c1_participles_01",
       "level": "C1",
       "tag": "Participles",
-      "sentence": "___ the documents, she quickly left the office.",
+      "sentence": "___ the documents, she got ink on her sleeve.",
       "options": ["To sign", "Signed", "Signing"],
       "answerIndex": 2,
       "explanations": [
-        "Incorrect: 'To sign' doesn’t show completed action or simultaneous action.",
-        "Incorrect: 'Signed' sounds like a passive reduced relative clause, not a simultaneous action.",
-        "Correct: 'Signing' implies simultaneous action while leaving."
+        "Incorrect: 'To sign' would express purpose, as if she got ink on her sleeve in order to sign the documents.",
+        "Incorrect: 'Signed' would give the opening clause a passive meaning. Here, 'she' is the person doing the signing.",
+        "Correct: 'Signing' shows what she was doing when she got ink on her sleeve."
       ]
     },
     {
